@@ -1,0 +1,1084 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#2563eb" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>Sudoku</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --surface: #ffffff;
+      --surface-2: #eef2f7;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #cbd5e1;
+      --grid-thick: #0f172a;
+      --accent: #2563eb;
+      --accent-soft: rgba(37, 99, 235, 0.16);
+      --same-bg: rgba(37, 99, 235, 0.24);
+      --ok: #16a34a;
+      --ok-soft: rgba(22, 163, 74, 0.14);
+      --warn: #dc2626;
+      --ad-height: 64px;
+      --shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      display: flex;
+      justify-content: center;
+      padding: 12px 14px calc(var(--ad-height) + 18px);
+    }
+
+    .app {
+      width: 100%;
+      max-width: 460px;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-height: 0;
+    }
+
+    .topbar {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 14px;
+      box-shadow: var(--shadow);
+    }
+
+    .brand {
+      font-weight: 800;
+      font-size: 1.05rem;
+      letter-spacing: -0.02em;
+    }
+
+    .row { display: flex; gap: 8px; align-items: center; }
+
+    button {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    button.success {
+      background: var(--ok);
+      border-color: var(--ok);
+      color: #ffffff;
+    }
+
+    button.toggle-on {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    button:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .screen {
+      display: none;
+      flex: 1;
+      min-height: 0;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .screen.active { display: flex; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .mode-card {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .mode-header {
+      flex-shrink: 0;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .hero-title { margin: 0 0 4px; font-size: 1.45rem; }
+    .muted { color: var(--muted); font-size: 0.88rem; margin: 0; }
+
+    .mode-list {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding-top: 12px;
+      padding-right: 2px;
+    }
+
+    .mode-btn {
+      width: 100%;
+      min-height: 96px;
+      flex-shrink: 0;
+      text-align: left;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 18px 16px;
+      border-radius: 16px;
+      background: var(--surface-2);
+    }
+
+    .mode-title { font-size: 1.05rem; font-weight: 700; }
+    .mode-sub { font-size: 0.84rem; color: var(--muted); margin-top: 6px; }
+
+    .badge {
+      font-size: 0.78rem;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .rank-card {
+      flex-shrink: 0;
+    }
+
+    .rank-list {
+      margin: 10px 0 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.88rem;
+    }
+
+    .rank-item {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: var(--surface-2);
+    }
+
+    .hud {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.9rem;
+      font-weight: 700;
+      padding: 0 4px;
+    }
+
+    .board {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      display: grid;
+      grid-template-columns: repeat(9, 1fr);
+      grid-template-rows: repeat(9, 1fr);
+      background: var(--surface);
+      border: 2.5px solid var(--grid-thick);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .cell {
+      border: 0.5px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(1rem, 4.6vw, 1.45rem);
+      font-weight: 700;
+      background: transparent;
+      color: var(--text);
+      border-radius: 0;
+      padding: 0;
+    }
+
+    .cell.given { color: var(--text); background: rgba(148, 163, 184, 0.12); }
+    .cell.same { background: var(--same-bg); color: var(--accent); }
+    .cell.selected { background: var(--accent-soft); outline: 2.5px solid var(--accent); outline-offset: -2.5px; }
+    .cell.error { color: var(--warn); }
+    .cell.b-right { border-right: 2px solid var(--grid-thick); }
+    .cell.b-bottom { border-bottom: 2px solid var(--grid-thick); }
+
+    .notes-grid {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      padding: 2px;
+      pointer-events: none;
+    }
+
+    .note-num {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(0.48rem, 2vw, 0.62rem);
+      font-weight: 600;
+      color: var(--muted);
+      line-height: 1;
+    }
+
+    .note-num.same-note {
+      color: var(--accent);
+      font-weight: 800;
+    }
+
+    .keypad {
+      display: grid;
+      grid-template-columns: repeat(9, 1fr);
+      gap: 4px;
+      width: 100%;
+    }
+
+    .key-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      padding: 8px 0;
+      min-height: 50px;
+      border-radius: 10px;
+      line-height: 1.05;
+    }
+
+    .key-num {
+      font-size: clamp(0.95rem, 4vw, 1.15rem);
+      font-weight: 800;
+    }
+
+    .key-rem {
+      font-size: 0.66rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .key-btn.done {
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .status {
+      text-align: center;
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--ok);
+      min-height: 20px;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(15, 23, 42, 0.62);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal-card {
+      width: 100%;
+      max-width: 340px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 22px 18px;
+      box-shadow: var(--shadow);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .modal-badge {
+      display: inline-flex;
+      align-self: center;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--ok-soft);
+      color: var(--ok);
+      font-size: 0.8rem;
+      font-weight: 800;
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: 1.25rem;
+      font-weight: 800;
+    }
+
+    .modal-desc {
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .summary-box {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface-2);
+      padding: 12px;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      font-size: 0.84rem;
+    }
+
+    .summary-item strong {
+      display: block;
+      font-size: 1rem;
+      margin-top: 2px;
+    }
+
+    .unlock-banner {
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 0.86rem;
+      font-weight: 700;
+    }
+
+    .ad-box {
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+      background: var(--surface-2);
+      padding: 18px 12px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .ad-dock {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 20;
+      display: flex;
+      justify-content: center;
+      padding: 6px 14px calc(6px + env(safe-area-inset-bottom, 0px));
+      background: linear-gradient(to top, var(--bg) 78%, transparent);
+      pointer-events: none;
+    }
+
+    .ad-slot {
+      width: 100%;
+      max-width: 460px;
+      height: var(--ad-height);
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 0.78rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: auto;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="row">
+        <button id="homeBtn" type="button" style="display:none;">홈</button>
+        <span class="brand">SUDOKU</span>
+      </div>
+    </header>
+
+    <section id="homeScreen" class="screen active">
+      <div class="card mode-card">
+        <div class="mode-header">
+          <h1 class="hero-title">오늘의 스도쿠</h1>
+          <p class="muted">원하는 난이도를 골라 도전하세요.</p>
+        </div>
+        <div id="modeList" class="mode-list"></div>
+      </div>
+
+      <div class="card rank-card">
+        <div class="row" style="justify-content:space-between;">
+          <strong>전체 기록 / 랭킹 (Top 5)</strong>
+          <button id="resetRankBtn" type="button" style="padding:5px 9px;font-size:0.78rem;">초기화</button>
+        </div>
+        <ul id="rankList" class="rank-list"></ul>
+      </div>
+    </section>
+
+    <section id="gameScreen" class="screen">
+      <div class="hud">
+        <span id="hudDiff">1단계 · 입문</span>
+        <span id="hudMistakes">실수 0/3</span>
+        <span id="hudTimer">00:00</span>
+      </div>
+
+      <div id="board" class="board"></div>
+      <div id="statusMsg" class="status"></div>
+
+      <div class="keypad" id="keypad"></div>
+      <div class="row">
+        <button id="memoBtn" type="button" style="flex:1;">메모 OFF</button>
+        <button id="hintBtn" type="button" style="flex:1.25;">힌트 (3)</button>
+        <button id="eraseBtn" type="button" style="flex:1;">지우기</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- 클리어 축하 모달 -->
+  <div id="clearModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="clearTitle">
+    <div class="modal-card">
+      <span class="modal-badge">MISSION CLEAR</span>
+      <h2 id="clearTitle" class="modal-title">축하합니다!</h2>
+      <p id="clearDesc" class="modal-desc">스도쿠 퍼즐을 완벽하게 클리어했어요.</p>
+      <div class="summary-box">
+        <div class="summary-item"><span class="muted">클리어 시간</span><strong id="clearTime">00:00</strong></div>
+        <div class="summary-item"><span class="muted">실수 횟수</span><strong id="clearMistakes">0회</strong></div>
+        <div class="summary-item"><span class="muted">난이도</span><strong id="clearLevel">1단계</strong></div>
+        <div class="summary-item"><span class="muted">누적 클리어</span><strong id="clearCount">1회</strong></div>
+      </div>
+      <div id="clearUnlockBanner" class="unlock-banner" style="display:none;"></div>
+      <div class="row" style="flex-direction:column;">
+        <button id="clearNextBtn" type="button" class="success" style="width:100%;">다음 판 도전</button>
+        <button id="clearHomeBtn" type="button" style="width:100%;">홈으로</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 게임오버 / 광고 부활 모달 -->
+  <div id="reviveModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="reviveTitle">
+    <div class="modal-card">
+      <h2 id="reviveTitle" class="modal-title">게임 오버!</h2>
+      <p id="reviveDesc" class="modal-desc">실수 3회에 도달했습니다. 광고를 보면 실수 횟수를 모두 제거하고 이어서 할 수 있어요.</p>
+      <div id="rewardAdBox" class="ad-box" style="display:none;">광고 시청 중... <span id="adCountdown">3</span>초</div>
+      <div id="reviveActions" class="row" style="flex-direction:column;">
+        <button id="watchAdReviveBtn" type="button" class="primary" style="width:100%;">광고 보고 실수 횟수 제거</button>
+        <button id="modalRestartBtn" type="button" style="width:100%;">다시시작</button>
+        <button id="modalNewGameBtn" type="button" style="width:100%;">새 게임</button>
+        <button id="modalHomeBtn" type="button" style="width:100%;">홈으로</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="ad-dock" aria-label="광고 영역">
+    <div id="adBannerSlot" class="ad-slot">AD SPACE (320×50 / 배너 영역)</div>
+  </div>
+
+  <script>
+    const STORAGE_KEYS = {
+      stats: 'sudoku_stats_v6',
+      ranks: 'sudoku_ranks_v6'
+    };
+
+    const LEVELS = [
+      { id: 'lv1', step: 1, name: '입문', en: 'Easy', remove: 32, unlockNextAt: 3 },
+      { id: 'lv2', step: 2, name: '보통', en: 'Medium', remove: 41, unlockNextAt: 5 },
+      { id: 'lv3', step: 3, name: '어려움', en: 'Hard', remove: 48, unlockNextAt: 10 },
+      { id: 'lv4', step: 4, name: '전문가', en: 'Expert', remove: 54, unlockNextAt: 20 },
+      { id: 'lv5', step: 5, name: '마스터', en: 'Master', remove: 60, unlockNextAt: 30 }
+    ];
+
+    const BASE_SOLUTION = [
+      [5,3,4,6,7,8,9,1,2],
+      [6,7,2,1,9,5,3,4,8],
+      [1,9,8,3,4,2,5,6,7],
+      [8,5,9,7,6,1,4,2,3],
+      [4,2,6,8,5,3,7,9,1],
+      [7,1,3,9,2,4,8,5,6],
+      [9,6,1,5,3,7,2,8,4],
+      [2,8,7,4,1,9,6,3,5],
+      [3,4,5,2,8,6,1,7,9]
+    ];
+
+    function getLevel(id) {
+      return LEVELS.find(l => l.id === id) || LEVELS[0];
+    }
+
+    function loadStats() {
+      try {
+        const base = Object.fromEntries(LEVELS.map(l => [l.id, 0]));
+        return Object.assign(base, JSON.parse(localStorage.getItem(STORAGE_KEYS.stats) || '{}'));
+      } catch {
+        return Object.fromEntries(LEVELS.map(l => [l.id, 0]));
+      }
+    }
+
+    function loadRanks() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEYS.ranks) || '[]');
+      } catch {
+        return [];
+      }
+    }
+
+    function isUnlocked(index, stats = loadStats()) {
+      if (index === 0) return true;
+      const prev = LEVELS[index - 1];
+      return (stats[prev.id] || 0) >= prev.unlockNextAt;
+    }
+
+    function renderHome() {
+      const stats = loadStats();
+      const ranks = loadRanks();
+      const modeList = document.getElementById('modeList');
+      modeList.innerHTML = '';
+
+      LEVELS.forEach((lv, idx) => {
+        const unlocked = isUnlocked(idx, stats);
+        const clearedCount = stats[lv.id] || 0;
+        const prev = idx > 0 ? LEVELS[idx - 1] : null;
+        const prevCount = prev ? (stats[prev.id] || 0) : 0;
+
+        let subText;
+        if (!unlocked) {
+          subText = `${prev.step}단계 ${prev.name} ${prevCount}/${prev.unlockNextAt}회 클리어 시 해금`;
+        } else if (lv.unlockNextAt) {
+          const left = Math.max(0, lv.unlockNextAt - clearedCount);
+          subText = left > 0
+            ? `클리어 ${clearedCount}회 · 다음 단계까지 ${left}회 남음`
+            : `클리어 ${clearedCount}회 · 다음 단계 해금 완료`;
+        } else {
+          subText = `클리어 ${clearedCount}회 · 최고 단계`;
+        }
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'mode-btn';
+        btn.dataset.level = lv.id;
+        btn.disabled = !unlocked;
+        btn.innerHTML = `
+          <div>
+            <div class="mode-title">${lv.step}단계 · ${lv.name} (${lv.en})</div>
+            <div class="mode-sub">${subText}</div>
+          </div>
+          <span class="badge">${unlocked ? '시작' : '잠김'}</span>
+        `;
+        btn.addEventListener('click', () => {
+          currentLevelId = lv.id;
+          showScreen('game');
+          generatePuzzle(currentLevelId);
+        });
+        modeList.appendChild(btn);
+      });
+
+      const list = document.getElementById('rankList');
+      list.innerHTML = '';
+      if (!ranks.length) {
+        list.innerHTML = '<li class="rank-item"><span class="muted">아직 클리어 기록이 없습니다.</span></li>';
+      } else {
+        ranks.slice(0, 5).forEach((r, idx) => {
+          const lv = getLevel(r.levelId);
+          const li = document.createElement('li');
+          li.className = 'rank-item';
+          li.innerHTML = `<span>#${idx + 1} ${lv.step}단계 ${lv.name}</span><span>${formatTime(r.sec)} · 실수 ${r.mistakes}</span>`;
+          list.appendChild(li);
+        });
+      }
+    }
+
+    let currentLevelId = 'lv1';
+    let solution = [];
+    let puzzle = [];
+    let board = [];
+    let notes = [];
+    let memoMode = false;
+    let selected = [0, 0];
+    let mistakes = 0;
+    let hintsLeft = 3;
+    let seconds = 0;
+    let timerId = null;
+    let cleared = false;
+    let gameOver = false;
+    let adTimerId = null;
+    let adWatching = false;
+    let pendingAdReward = null;
+
+    function createEmptyNotes() {
+      return Array.from({ length: 9 }, () => Array.from({ length: 9 }, () => new Set()));
+    }
+
+    function updateMemoBtn() {
+      const btn = document.getElementById('memoBtn');
+      btn.textContent = memoMode ? '메모 ON' : '메모 OFF';
+      btn.classList.toggle('toggle-on', memoMode);
+    }
+
+    function updateHintBtn() {
+      const btn = document.getElementById('hintBtn');
+      if (hintsLeft > 0) {
+        btn.textContent = `힌트 (${hintsLeft})`;
+        btn.classList.remove('primary');
+      } else {
+        btn.textContent = '광고 힌트 +1';
+        btn.classList.add('primary');
+      }
+    }
+
+    function shuffle(arr) {
+      const a = arr.slice();
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function generatePuzzle(levelId) {
+      closeModals();
+      const lv = getLevel(levelId);
+      const nums = shuffle([1,2,3,4,5,6,7,8,9]);
+      const mapVal = n => nums[n - 1];
+      const rows = [0,1,2].flatMap(b => shuffle([0,1,2]).map(r => b*3 + r));
+      const cols = [0,1,2].flatMap(b => shuffle([0,1,2]).map(c => b*3 + c));
+
+      solution = rows.map(r => cols.map(c => mapVal(BASE_SOLUTION[r][c])));
+      puzzle = solution.map(r => r.slice());
+
+      let removeCount = lv.remove;
+      const positions = shuffle([...Array(81).keys()]);
+      for (const pos of positions) {
+        if (removeCount <= 0) break;
+        const r = Math.floor(pos / 9), c = pos % 9;
+        puzzle[r][c] = 0;
+        removeCount--;
+      }
+      board = puzzle.map(r => r.slice());
+      notes = createEmptyNotes();
+      memoMode = false;
+      selected = [0, 0];
+      mistakes = 0;
+      hintsLeft = 3;
+      seconds = 0;
+      cleared = false;
+      gameOver = false;
+      updateMemoBtn();
+      updateHintBtn();
+      document.getElementById('statusMsg').textContent = '';
+      startTimer();
+      renderBoard();
+      renderKeypadState();
+      updateHud();
+    }
+
+    function restartCurrentPuzzle() {
+      closeModals();
+      board = puzzle.map(r => r.slice());
+      notes = createEmptyNotes();
+      memoMode = false;
+      selected = [0, 0];
+      mistakes = 0;
+      hintsLeft = 3;
+      seconds = 0;
+      cleared = false;
+      gameOver = false;
+      updateMemoBtn();
+      updateHintBtn();
+      document.getElementById('statusMsg').textContent = '처음부터 다시 시작합니다.';
+      startTimer();
+      renderBoard();
+      renderKeypadState();
+      updateHud();
+    }
+
+    function startTimer() {
+      clearInterval(timerId);
+      timerId = setInterval(() => {
+        if (!cleared && !gameOver && !adWatching) {
+          seconds++;
+          updateHud();
+        }
+      }, 1000);
+    }
+
+    function formatTime(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function updateHud() {
+      const lv = getLevel(currentLevelId);
+      document.getElementById('hudDiff').textContent = `${lv.step}단계 · ${lv.name}`;
+      document.getElementById('hudMistakes').textContent = `실수 ${mistakes}/3`;
+      document.getElementById('hudTimer').textContent = formatTime(seconds);
+    }
+
+    function countCorrectNumber(num) {
+      let count = 0;
+      for (let r = 0; r < 9; r++) {
+        for (let c = 0; c < 9; c++) {
+          if (board[r][c] === num && board[r][c] === solution[r][c]) {
+            count++;
+          }
+        }
+      }
+      return count;
+    }
+
+    function countRemainingNumber(num) {
+      return Math.max(0, 9 - countCorrectNumber(num));
+    }
+
+    function renderKeypadState() {
+      const btns = document.querySelectorAll('#keypad .key-btn');
+      btns.forEach(btn => {
+        const num = Number(btn.dataset.num);
+        const rem = countRemainingNumber(num);
+        const remEl = btn.querySelector('.key-rem');
+        if (remEl) remEl.textContent = String(rem);
+        btn.classList.toggle('done', rem === 0);
+      });
+    }
+
+    function renderBoard() {
+      const el = document.getElementById('board');
+      el.innerHTML = '';
+      const activeNum = board[selected[0]][selected[1]];
+
+      for (let r = 0; r < 9; r++) {
+        for (let c = 0; c < 9; c++) {
+          const val = board[r][c];
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'cell';
+          if (c === 2 || c === 5) btn.classList.add('b-right');
+          if (r === 2 || r === 5) btn.classList.add('b-bottom');
+          if (puzzle[r][c] !== 0) btn.classList.add('given');
+
+          const isSelected = selected[0] === r && selected[1] === c;
+          if (activeNum !== 0 && val === activeNum && !isSelected) {
+            btn.classList.add('same');
+          }
+          if (isSelected) btn.classList.add('selected');
+          if (val !== 0 && val !== solution[r][c]) btn.classList.add('error');
+
+          if (val !== 0) {
+            btn.textContent = String(val);
+          } else if (notes[r][c].size > 0) {
+            const ng = document.createElement('div');
+            ng.className = 'notes-grid';
+            for (let n = 1; n <= 9; n++) {
+              const span = document.createElement('span');
+              span.className = 'note-num';
+              if (notes[r][c].has(n)) {
+                span.textContent = String(n);
+                if (activeNum === n) span.classList.add('same-note');
+              }
+              ng.appendChild(span);
+            }
+            btn.appendChild(ng);
+          }
+
+          btn.addEventListener('click', () => {
+            selected = [r, c];
+            renderBoard();
+          });
+          el.appendChild(btn);
+        }
+      }
+    }
+
+    function openClearModal(lv, totalCleared, unlockedNext) {
+      document.getElementById('clearTitle').textContent = `${lv.step}단계 ${lv.name} 클리어!`;
+      document.getElementById('clearDesc').textContent = '축하합니다! 모든 칸을 정확히 채웠어요.';
+      document.getElementById('clearTime').textContent = formatTime(seconds);
+      document.getElementById('clearMistakes').textContent = `${mistakes}회`;
+      document.getElementById('clearLevel').textContent = `${lv.step}단계 · ${lv.name}`;
+      document.getElementById('clearCount').textContent = `${totalCleared}회`;
+
+      const banner = document.getElementById('clearUnlockBanner');
+      if (unlockedNext) {
+        banner.textContent = `🎉 ${unlockedNext.step}단계 ${unlockedNext.name} 난이도가 해금되었습니다!`;
+        banner.style.display = 'block';
+      } else {
+        banner.style.display = 'none';
+      }
+
+      document.getElementById('clearModal').classList.add('open');
+    }
+
+    function openReviveModal() {
+      gameOver = true;
+      adWatching = false;
+      document.getElementById('reviveTitle').textContent = '게임 오버!';
+      document.getElementById('reviveDesc').textContent = '실수 3회에 도달했습니다. 광고를 보면 실수 횟수를 모두 제거하고 이어서 할 수 있어요.';
+      document.getElementById('rewardAdBox').style.display = 'none';
+      document.getElementById('reviveActions').style.display = 'flex';
+      document.getElementById('reviveModal').classList.add('open');
+    }
+
+    function openHintAdModal() {
+      adWatching = true;
+      pendingAdReward = 'hint';
+      document.getElementById('reviveTitle').textContent = '힌트 충전';
+      document.getElementById('reviveDesc').textContent = '광고 시청을 완료하면 힌트 1개가 지급됩니다.';
+      document.getElementById('reviveActions').style.display = 'none';
+      document.getElementById('rewardAdBox').style.display = 'block';
+      document.getElementById('reviveModal').classList.add('open');
+      runAdCountdown(3, () => {
+        hintsLeft += 1;
+        updateHintBtn();
+        closeModals();
+        document.getElementById('statusMsg').textContent = '광고 완료! 힌트 1개를 얻었습니다.';
+        useHint();
+      });
+    }
+
+    function closeModals() {
+      clearInterval(adTimerId);
+      adWatching = false;
+      pendingAdReward = null;
+      document.getElementById('reviveModal').classList.remove('open');
+      document.getElementById('clearModal').classList.remove('open');
+    }
+
+    function runAdCountdown(durationSec, onComplete) {
+      const countdownEl = document.getElementById('adCountdown');
+      let left = durationSec;
+      countdownEl.textContent = String(left);
+
+      clearInterval(adTimerId);
+      adTimerId = setInterval(() => {
+        left--;
+        countdownEl.textContent = String(Math.max(0, left));
+        if (left <= 0) {
+          clearInterval(adTimerId);
+          adWatching = false;
+          const reward = pendingAdReward;
+          pendingAdReward = null;
+          if (onComplete) onComplete(reward);
+        }
+      }, 1000);
+    }
+
+    function watchRewardAdAndClearMistakes() {
+      if (adWatching) return;
+      adWatching = true;
+      pendingAdReward = 'mistakes';
+      document.getElementById('reviveActions').style.display = 'none';
+      document.getElementById('rewardAdBox').style.display = 'block';
+      runAdCountdown(3, () => {
+        mistakes = 0;
+        gameOver = false;
+        closeModals();
+        document.getElementById('statusMsg').textContent = '실수 횟수가 제거되었습니다! 이어서 도전하세요.';
+        updateHud();
+        renderBoard();
+      });
+    }
+
+    function findHintTarget() {
+      const [sr, sc] = selected;
+      if (puzzle[sr][sc] === 0 && board[sr][sc] !== solution[sr][sc]) {
+        return [sr, sc];
+      }
+      for (let r = 0; r < 9; r++) {
+        for (let c = 0; c < 9; c++) {
+          if (puzzle[r][c] === 0 && board[r][c] !== solution[r][c]) {
+            return [r, c];
+          }
+        }
+      }
+      return null;
+    }
+
+    function useHint() {
+      if (cleared || gameOver || adWatching) return;
+      if (hintsLeft <= 0) {
+        openHintAdModal();
+        return;
+      }
+      const target = findHintTarget();
+      if (!target) return;
+
+      const [r, c] = target;
+      selected = [r, c];
+      board[r][c] = solution[r][c];
+      notes[r][c].clear();
+      hintsLeft -= 1;
+      updateHintBtn();
+
+      if (checkSolved()) {
+        cleared = true;
+        clearInterval(timerId);
+        onCleared();
+      } else {
+        document.getElementById('statusMsg').textContent = `힌트 적용! (남은 힌트 ${hintsLeft}회)`;
+      }
+      updateHud();
+      renderBoard();
+      renderKeypadState();
+    }
+
+    function inputNumber(num) {
+      if (cleared || gameOver || adWatching) return;
+      const [r, c] = selected;
+      if (puzzle[r][c] !== 0) return;
+
+      if (memoMode) {
+        if (board[r][c] !== 0) return;
+        if (notes[r][c].has(num)) {
+          notes[r][c].delete(num);
+        } else {
+          notes[r][c].add(num);
+        }
+        renderBoard();
+        return;
+      }
+
+      board[r][c] = num;
+      notes[r][c].clear();
+      if (num !== solution[r][c]) {
+        mistakes++;
+        if (mistakes >= 3) {
+          document.getElementById('statusMsg').textContent = '게임 오버! 광고를 보면 실수 횟수를 제거할 수 있습니다.';
+          openReviveModal();
+        }
+      } else if (checkSolved()) {
+        cleared = true;
+        clearInterval(timerId);
+        onCleared();
+      }
+      updateHud();
+      renderBoard();
+      renderKeypadState();
+    }
+
+    function checkSolved() {
+      for (let r = 0; r < 9; r++) {
+        for (let c = 0; c < 9; c++) {
+          if (board[r][c] !== solution[r][c]) return false;
+        }
+      }
+      return true;
+    }
+
+    function onCleared() {
+      const idx = LEVELS.findIndex(l => l.id === currentLevelId);
+      const lv = LEVELS[idx];
+      const stats = loadStats();
+      stats[lv.id] = (stats[lv.id] || 0) + 1;
+      localStorage.setItem(STORAGE_KEYS.stats, JSON.stringify(stats));
+
+      const ranks = loadRanks();
+      ranks.push({ levelId: lv.id, sec: seconds, mistakes, at: Date.now() });
+      ranks.sort((a, b) => a.sec - b.sec || a.mistakes - b.mistakes);
+      localStorage.setItem(STORAGE_KEYS.ranks, JSON.stringify(ranks.slice(0, 20)));
+
+      const nextLv = LEVELS[idx + 1];
+      const unlockedNext = lv.unlockNextAt && stats[lv.id] === lv.unlockNextAt && nextLv ? nextLv : null;
+      const nextMsg = unlockedNext ? ` · ${unlockedNext.step}단계 ${unlockedNext.name} 해금!` : '';
+      document.getElementById('statusMsg').textContent = `클리어! (${formatTime(seconds)})${nextMsg}`;
+      openClearModal(lv, stats[lv.id], unlockedNext);
+    }
+
+    function showScreen(name) {
+      closeModals();
+      document.getElementById('homeScreen').classList.toggle('active', name === 'home');
+      document.getElementById('gameScreen').classList.toggle('active', name === 'game');
+      document.getElementById('homeBtn').style.display = name === 'game' ? 'inline-block' : 'none';
+      const modeList = document.getElementById('modeList');
+      if (modeList) modeList.scrollTop = 0;
+      if (name === 'home') {
+        clearInterval(timerId);
+        renderHome();
+      }
+    }
+
+    const keypad = document.getElementById('keypad');
+    for (let n = 1; n <= 9; n++) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'key-btn';
+      b.dataset.num = String(n);
+      b.innerHTML = `<span class="key-num">${n}</span><span class="key-rem">9</span>`;
+      b.addEventListener('click', () => inputNumber(n));
+      keypad.appendChild(b);
+    }
+
+    document.getElementById('homeBtn').addEventListener('click', () => showScreen('home'));
+    document.getElementById('clearHomeBtn').addEventListener('click', () => showScreen('home'));
+    document.getElementById('clearNextBtn').addEventListener('click', () => generatePuzzle(currentLevelId));
+    document.getElementById('modalHomeBtn').addEventListener('click', () => showScreen('home'));
+    document.getElementById('memoBtn').addEventListener('click', () => {
+      memoMode = !memoMode;
+      updateMemoBtn();
+    });
+    document.getElementById('hintBtn').addEventListener('click', useHint);
+    document.getElementById('modalRestartBtn').addEventListener('click', restartCurrentPuzzle);
+    document.getElementById('modalNewGameBtn').addEventListener('click', () => generatePuzzle(currentLevelId));
+    document.getElementById('watchAdReviveBtn').addEventListener('click', watchRewardAdAndClearMistakes);
+    document.getElementById('eraseBtn').addEventListener('click', () => {
+      const [r, c] = selected;
+      if (puzzle[r][c] === 0 && !cleared && !gameOver && !adWatching) {
+        if (board[r][c] !== 0) {
+          board[r][c] = 0;
+        } else {
+          notes[r][c].clear();
+        }
+        renderBoard();
+        renderKeypadState();
+      }
+    });
+    document.getElementById('resetRankBtn').addEventListener('click', () => {
+      localStorage.removeItem(STORAGE_KEYS.ranks);
+      renderHome();
+    });
+
+    renderHome();
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
